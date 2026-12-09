@@ -1,7 +1,7 @@
 import "./globals.css";
 
 export const metadata = {
-  title: "ClearBill — AI Invoice Auditor",
+  title: "ClearBill",
   description: "Agentic AI-powered invoice processing",
 };
 

@@ -2,7 +2,7 @@
 import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { requireAuth, signOut } from "../../lib/auth";
-import { uploadInvoice, getDocuments, getAuditStats, pollDocument, getMe, errorText } from "../../lib/api";
+import { uploadInvoice, getDocuments, getMe, errorText } from "../../lib/api";
 import Image from "next/image";
 import Icon from "../../components/Icon";
 
@@ -11,8 +11,8 @@ const C = {
   bg2: "#f4f5fb",
   bg3: "#eef0f6",
   border: "#e7e9f2",
-  accent: "#6c63ff",
-  accentLight: "#ece9ff",
+  accent: "#0ea5e9",
+  accentLight: "#e0f2fe",
   success: "#16a34a",
   successLight: "#dcfce7",
   danger: "#dc2626",
@@ -26,32 +26,25 @@ const C = {
 
 function statusLabel(status) {
   return {
+    uploaded: "Uploaded",
     processing: "Processing",
     needs_review: "Needs review",
     approved: "Approved",
     rejected: "Rejected",
     flagged: "Flagged",
-  }[status] || "Pending";
-}
-
-function statusColor(status) {
-  if (status === "approved") return { fg: C.success, bg: C.successLight };
-  if (status === "rejected" || status === "flagged") return { fg: C.danger, bg: C.dangerLight };
-  return { fg: C.warning, bg: C.warningLight };
+  }[status] || "Uploaded";
 }
 
 export default function Dashboard() {
   const router = useRouter();
   const [user, setUser] = useState(null);
   const [docs, setDocs] = useState([]);
-  const [stats, setStats] = useState(null);
   const [messages, setMessages] = useState([{
     id: 1, role: "ai", type: "greeting",
-    content: "Upload an invoice. I will extract it and score it. An admin makes the final decision."
+    content: "Upload an invoice to save it here. This build does not process invoices."
   }]);
   const [dragging, setDragging] = useState(false);
   const [uploading, setUploading] = useState(false);
-  const [auditing, setAuditing] = useState(false);
   const [progress, setProgress] = useState(0);
   const [selectedDoc, setSelectedDoc] = useState(null);
   const fileInputRef = useRef();
@@ -82,70 +75,56 @@ export default function Dashboard() {
 
   async function loadData() {
     try {
-      const [docsRes, statsRes] = await Promise.all([getDocuments(), getAuditStats()]);
+      const docsRes = await getDocuments();
       setDocs(docsRes.data || []);
-      setStats(statsRes.data || null);
     } catch (e) { console.error(e); }
   }
 
-  function resultFromDoc(doc) {
-    return {
-      document_id: doc.id,
-      status: doc.status,
-      ai_recommendation: doc.ai_recommendation,
-      compliance_score: doc.compliance_score,
-      extracted_data: doc.extracted_data,
-      audit_result: doc.audit_result,
-      cloudinary_url: doc.cloudinary_url,
-    };
+  function savedNote(filename) {
+    return `${filename} is saved. This build does not process invoices.`;
   }
 
   async function handleFile(file) {
     if (!file || uploading) return;
     setUploading(true);
-    setAuditing(false);
     setProgress(0);
     setMessages(prev => [...prev,
       { id: Date.now(), role: "user", type: "upload", filename: file.name },
       { id: Date.now() + 1, role: "ai", type: "loading" }
     ]);
     try {
-      const res = await uploadInvoice(file, setProgress);
-      setAuditing(true);
-      const doc = await pollDocument(res.invoice_id);
+      await uploadInvoice(file, setProgress);
       setMessages(prev => [
         ...prev.filter(m => m.type !== "loading"),
-        { id: Date.now() + 2, role: "ai", type: "result", result: resultFromDoc(doc) }
+        { id: Date.now() + 2, role: "ai", type: "greeting", content: savedNote(file.name) }
       ]);
       await loadData();
     } catch (err) {
       setMessages(prev => [
         ...prev.filter(m => m.type !== "loading"),
-        { id: Date.now() + 2, role: "ai", type: "error", content: errorText(err, "Failed to process invoice.") }
+        { id: Date.now() + 2, role: "ai", type: "error", content: errorText(err, "Could not save the invoice.") }
       ]);
     } finally {
       setUploading(false);
-      setAuditing(false);
       try { await loadData(); } catch (e) { console.error(e); }
     }
   }
 
   function handleSidebarClick(doc) {
     setSelectedDoc(doc);
-    setMessages(prev => {
-      const exists = prev.find(m => m.result?.document_id === doc.id);
-      if (exists) return prev;
-      return [...prev, { id: Date.now(), role: "ai", type: "result", result: resultFromDoc(doc) }];
-    });
+    setMessages(prev => [
+      ...prev,
+      { id: Date.now(), role: "ai", type: "greeting", content: savedNote(doc.original_filename || "This file") },
+    ]);
   }
 
-  const busyLabel = auditing ? "Auditing invoice..." : `Uploading... ${progress}%`;
+  const busyLabel = `Uploading... ${progress}%`;
   const showEmpty = messages.every((msg) => msg.type === "greeting");
   const kpis = [
-    ["Total", stats?.total ?? 0, "#334155", "#1e293b", "description"],
-    ["Pending", stats?.needs_review ?? 0, "#fb923c", "#c2410c", "schedule"],
-    ["Approved", stats?.approved ?? 0, "#4ade80", "#15803d", "check_circle"],
-    ["Avg", `${Math.round(stats?.avg_compliance_score || 0)}%`, "#a78bfa", "#6d28d9", "bar_chart"],
+    ["Total", docs.length, "#334155", "#1e293b", "description"],
+    ["Pending", 0, "#fb923c", "#c2410c", "schedule"],
+    ["Approved", 0, "#4ade80", "#15803d", "check_circle"],
+    ["Avg", "0%", "#38bdf8", "#0369a1", "bar_chart"],
   ];
 
   function openPicker() {
@@ -170,16 +149,16 @@ export default function Dashboard() {
             <div key={label} style={{
               borderRadius: "14px",
               padding: "12px",
-              color: "#ffffff",
-              background: `linear-gradient(180deg, ${from} 0%, ${to} 100%)`,
+              color: to,
+              background: `linear-gradient(180deg, ${from}22 0%, ${to}55 100%)`,
               minHeight: "78px",
               display: "flex",
               flexDirection: "column",
               justifyContent: "space-between",
             }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                <span style={{ fontSize: "12px", opacity: 0.9 }}>{label}</span>
-                <Icon name={icon} size={16} color="rgba(255,255,255,0.9)" />
+                <span style={{ fontSize: "12px" }}>{label}</span>
+                <Icon name={icon} size={16} color={to} />
               </div>
               <p style={{ fontSize: "22px", fontWeight: 700, letterSpacing: "-0.03em" }}>{value}</p>
             </div>
@@ -228,7 +207,7 @@ export default function Dashboard() {
             </div>
             <div>
               <h1 style={{ fontSize: "16px", fontWeight: 700, color: C.text }}>Employee Invoices</h1>
-              <p style={{ fontSize: "12px", color: C.text3 }}>Your uploads stay here until an admin decides</p>
+              <p style={{ fontSize: "12px", color: C.text3 }}>Uploads are saved here and are not processed</p>
             </div>
           </div>
           <button onClick={openPicker} style={{ display: "flex", alignItems: "center", gap: "8px", background: C.accent, color: "#fff", border: "none", borderRadius: "999px", padding: "12px 18px", fontWeight: 600, cursor: "pointer" }}>
@@ -289,7 +268,7 @@ function ChatMessage({ msg }) {
     return (
       <div style={{ display: "flex", gap: "12px" }}>
         <AIAvatar />
-        <div style={{ padding: "12px 16px", borderRadius: "16px", background: "#ffffff", color: C.text2, fontSize: "14px" }}>Auditing invoice...</div>
+        <div style={{ padding: "12px 16px", borderRadius: "16px", background: "#ffffff", color: C.text2, fontSize: "14px" }}>Saving invoice...</div>
       </div>
     );
   }
@@ -305,14 +284,6 @@ function ChatMessage({ msg }) {
       <div style={{ display: "flex", gap: "12px" }}>
         <AIAvatar />
         <div style={{ padding: "12px 16px", borderRadius: "16px", background: C.dangerLight, color: C.danger, fontSize: "14px" }}>{msg.content}</div>
-      </div>
-    );
-  }
-  if (msg.type === "result") {
-    return (
-      <div style={{ display: "flex", gap: "12px", alignItems: "flex-start" }}>
-        <AIAvatar />
-        <AuditCard result={msg.result} />
       </div>
     );
   }
@@ -332,44 +303,3 @@ function AIAvatar() {
   );
 }
 
-function AuditCard({ result }) {
-  const { compliance_score, extracted_data, audit_result, cloudinary_url, status, ai_recommendation } = result;
-  const [expanded, setExpanded] = useState(false);
-  const tone = statusColor(status);
-  const score = Number(compliance_score || 0);
-
-  return (
-    <div style={{ background: "#ffffff", borderRadius: "16px", padding: "16px", maxWidth: "520px", width: "100%" }}>
-      <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "8px" }}>
-        <span style={{ fontWeight: 700, color: C.text }}>{statusLabel(status)}</span>
-        <span style={{ fontSize: "12px", fontWeight: 700, padding: "3px 10px", borderRadius: "999px", background: tone.bg, color: tone.fg }}>{score}%</span>
-      </div>
-      <p style={{ fontSize: "13px", color: C.text2, marginBottom: "12px" }}>AI recommends {ai_recommendation || "review"}. An admin still has to decide.</p>
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px", marginBottom: "12px" }}>
-        {[
-          ["Invoice No", extracted_data?.invoice_number],
-          ["Vendor", extracted_data?.vendor_name],
-          ["Date", extracted_data?.date],
-          ["Amount", extracted_data?.amount_total != null ? `${extracted_data?.currency || ""} ${extracted_data.amount_total}` : null],
-        ].map(([label, value]) => (
-          <div key={label}>
-            <p style={{ fontSize: "11px", color: C.text3 }}>{label}</p>
-            <p style={{ fontSize: "13px", fontWeight: 600, color: C.text }}>{value || "—"}</p>
-          </div>
-        ))}
-      </div>
-      {audit_result?.violations?.slice(0, expanded ? undefined : 2).map((item, index) => (
-        <p key={index} style={{ fontSize: "12px", color: item.severity === "high" ? C.danger : C.warning, background: item.severity === "high" ? C.dangerLight : C.warningLight, borderRadius: "10px", padding: "8px 10px", marginBottom: "6px" }}>{item.message}</p>
-      ))}
-      {audit_result?.violations?.length > 2 && (
-        <button onClick={() => setExpanded(!expanded)} style={{ border: "none", background: "transparent", color: C.accent, cursor: "pointer", fontSize: "12px", padding: 0 }}>
-          {expanded ? "Show less" : `+${audit_result.violations.length - 2} more`}
-        </button>
-      )}
-      {audit_result?.reasoning && <p style={{ fontSize: "12px", color: C.text2, marginTop: "8px" }}>{audit_result.reasoning}</p>}
-      {cloudinary_url && (
-        <a href={cloudinary_url} target="_blank" rel="noopener noreferrer" style={{ display: "inline-block", marginTop: "10px", color: C.accent, fontWeight: 600, fontSize: "13px" }}>View invoice</a>
-      )}
-    </div>
-  );
-}

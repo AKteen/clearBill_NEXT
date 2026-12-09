@@ -16,9 +16,7 @@ def get_current_user(creds: HTTPAuthorizationCredentials = Depends(security)) ->
     if not user:
         raise HTTPException(status_code=401, detail="Invalid session")
     set_request_token(creds.credentials)
-    profile = _ensure_profile(user)
-    profile["_access_token"] = creds.credentials
-    return profile
+    return _ensure_profile(user)
 
 
 def require_admin(user: dict = Depends(get_current_user)) -> dict:

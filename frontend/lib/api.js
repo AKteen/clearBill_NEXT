@@ -54,35 +54,3 @@ export async function getDocument(id) {
   const response = await api.get(`/api/documents/${id}`);
   return response.data;
 }
-
-export async function pollDocument(id, { interval = 2000, timeout = 180000 } = {}) {
-  const started = Date.now();
-  while (Date.now() - started < timeout) {
-    const response = await getDocument(id);
-    const doc = response.data;
-    if (doc?.status && doc.status !== "processing") return doc;
-    await new Promise((resolve) => setTimeout(resolve, interval));
-  }
-  const response = await getDocument(id);
-  return response.data;
-}
-
-export async function getAuditStats() {
-  const response = await api.get("/api/audit/stats");
-  return response.data;
-}
-
-export async function decideInvoice(id, action, notes) {
-  const response = await api.post(`/api/invoices/${id}/decision`, { action, notes });
-  return response.data;
-}
-
-export async function getPolicies() {
-  const response = await api.get("/api/policies");
-  return response.data;
-}
-
-export async function updatePolicy(id, changes) {
-  const response = await api.put(`/api/policies/${id}`, changes);
-  return response.data;
-}

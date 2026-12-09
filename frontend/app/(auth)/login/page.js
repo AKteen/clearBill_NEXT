@@ -5,6 +5,7 @@ import { getMe } from "../../../lib/api";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import Icon from "../../../components/Icon";
+import IntroSplash from "../../../components/IntroSplash";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -15,6 +16,8 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [message, setMessage] = useState(null);
+  const [intro, setIntro] = useState(false);
+  const [nextPath, setNextPath] = useState("/dashboard");
 
   const handleSubmit = async () => {
     setLoading(true);
@@ -29,7 +32,9 @@ export default function LoginPage() {
         const { error } = await supabase.auth.signInWithPassword({ email, password });
         if (error) throw error;
         const me = await getMe();
-        router.push(me.role === "admin" ? "/admin" : "/dashboard");
+        setNextPath(me.role === "admin" ? "/admin" : "/dashboard");
+        setIntro(true);
+        return;
       }
     } catch (err) {
       setError(err.message);
@@ -40,6 +45,7 @@ export default function LoginPage() {
 
   return (
     <div style={styles.screen}>
+      {intro && <IntroSplash onDone={() => router.push(nextPath)} />}
       <div style={styles.card}>
         <div style={styles.brand}>
           <Image src="/logofont.png" alt="ClearBill" width={176} height={37} priority style={{ width: 176, height: 37 }} />
@@ -47,7 +53,7 @@ export default function LoginPage() {
 
         <h1 style={styles.title}>{isSignup ? "Create account" : "Welcome back"}</h1>
         <p style={styles.subtitle}>
-          {isSignup ? "Start auditing invoices with AI" : "Sign in to your workspace"}
+          {isSignup ? "Save invoices to your workspace" : "Sign in to your workspace"}
         </p>
 
         <div style={styles.form}>
@@ -203,7 +209,7 @@ const styles = {
     height: "52px",
     border: "none",
     borderRadius: "999px",
-    background: "#2f7cf6",
+    background: "#0ea5e9",
     color: "#ffffff",
     fontSize: "16px",
     fontWeight: 600,
@@ -221,7 +227,7 @@ const styles = {
   switch: {
     border: "none",
     background: "transparent",
-    color: "#2f7cf6",
+    color: "#0ea5e9",
     fontWeight: 600,
     fontSize: "14px",
     cursor: "pointer",

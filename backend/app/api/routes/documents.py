@@ -13,6 +13,19 @@ def _scoped(user: dict):
     return query
 
 
+@router.get("/me")
+def me(user: dict = Depends(get_current_user)):
+    return {
+        "success": True,
+        "data": {
+            "id": user["id"],
+            "email": user.get("email"),
+            "role": user.get("role"),
+            "organization_id": user.get("organization_id"),
+        },
+    }
+
+
 @router.get("/documents")
 def get_documents(user: dict = Depends(get_current_user)):
     response = _scoped(user).order("created_at", desc=True).execute()
@@ -24,12 +37,4 @@ def get_document(document_id: str, user: dict = Depends(get_current_user)):
     response = db().table("documents").select("*").eq("id", document_id).limit(1).execute()
     invoice = (response.data or [None])[0]
     assert_invoice_access(user, invoice)
-    events = (
-        db().table("audit_events")
-        .select("*")
-        .eq("invoice_id", document_id)
-        .order("created_at", desc=True)
-        .execute()
-    )
-    invoice["audit_events"] = events.data or []
     return {"success": True, "data": invoice}

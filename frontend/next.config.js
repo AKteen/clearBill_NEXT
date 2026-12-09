@@ -1,5 +1,3 @@
 /** @type {import('next').NextConfig} */
-const nextConfig = {
-  transpilePackages: ['lucide-react'],
-}
+const nextConfig = {}
 module.exports = nextConfig
