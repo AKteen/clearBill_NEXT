@@ -16,6 +16,5 @@ export async function requireAuth(router) {
     router.push("/login");
     return null;
   }
-  localStorage.setItem("user_id", user.id);
   return user;
 }

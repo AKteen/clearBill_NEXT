@@ -97,32 +97,18 @@ Approved: score ≥ 70 AND no high violations AND no content warnings
 ```
 clearbill-v2/
 ├── backend/
-│   ├── agents/
-│   │   ├── orchestrator.py        # Main agentic loop
-│   │   └── tools/
-│   │       ├── extract.py         # OCR + field parsing
-│   │       ├── validate.py        # Policy rules engine
-│   │       ├── vendor.py          # Vendor history check
-│   │       └── anomaly.py         # LLM fraud detection
-│   ├── api/
-│   │   ├── main.py                # FastAPI app entry
-│   │   └── routes/
-│   │       ├── upload.py          # File upload endpoint
-│   │       ├── documents.py       # Invoice history
-│   │       └── audit.py           # Compliance stats
-│   ├── services/
-│   │   ├── groq_client.py         # Model routing logic
-│   │   └── cloudinary.py          # File storage
-│   └── db/
-│       └── supabase.py            # DB client
-└── frontend/
-    ├── app/
-    │   ├── dashboard/page.js      # Main chat interface
-    │   └── (auth)/login/page.js   # Auth page
-    └── lib/
-        ├── api.js                 # Backend calls
-        ├── auth.js                # Auth helpers
-        └── supabase.js            # Supabase client
+│   ├── app/
+│   │   ├── main.py
+│   │   ├── agents/          # orchestrator, extraction, duplicate, policy, vendor, anomaly
+│   │   ├── api/routes/      # upload, documents, decisions, policies
+│   │   ├── services/        # groq, cache, fx, cloudinary
+│   │   └── workers/         # Celery process_invoice
+│   └── Dockerfile
+├── frontend/
+│   └── app/
+│       ├── dashboard/page.js
+│       └── admin/page.js
+└── docker-compose.yml       # api, worker, redis, frontend
 ```
 
 ---
@@ -135,12 +121,8 @@ documents (
   original_filename text,
   file_type text,
   file_hash text UNIQUE,        -- duplicate detection
-  cloudinary_url text,          -- null if rejected
-  extracted_data jsonb,         -- all parsed fields
-  audit_result jsonb,           -- violations + reasoning
-  is_compliant boolean,
-  compliance_score float,
-  status text,                  -- approved | rejected
+  cloudinary_url text,          -- kept for every invoice
+  status text,                  -- processing | needs_review | approved | rejected | flagged
   created_at timestamptz
 )
 ```
@@ -151,15 +133,27 @@ documents (
 
 | Method | Endpoint | Description |
 |---|---|---|
-| POST | `/api/upload` | Upload and process invoice |
-| GET | `/api/documents` | Get user's invoice history |
-| GET | `/api/documents/{id}` | Get single invoice detail |
-| GET | `/api/audit/stats` | Get compliance stats |
+| POST | `/api/upload` | Store the file and return 202 plus invoice id |
+| GET | `/api/documents` | Employee sees own invoices; admin sees the org |
+| GET | `/api/documents/{id}` | Invoice detail, polled while status is processing |
+| POST | `/api/invoices/{id}/decision` | Admin approve, reject, or flag |
+| GET | `/api/policies` | Org policies |
+| PUT | `/api/policies/{id}` | Admin edits a policy and clears the cache |
+| GET | `/api/me` | Current role |
+| GET | `/api/audit/stats` | Scores for the caller's scope |
 | GET | `/health` | Health check |
 
 ---
 
 ## Local Setup
+
+Apply [backend/app/db/schema.sql](backend/app/db/schema.sql) once in the Supabase SQL editor. Put an admin address in `ADMIN_EMAILS`.
+
+### Docker
+```bash
+docker compose up --build
+```
+API on port 8000, worker, Redis, and the frontend on port 3000. The API and worker read `backend/.env` through the mounted folder.
 
 ### Backend
 ```bash
@@ -167,19 +161,16 @@ cd backend
 python -m venv clearbill
 clearbill\Scripts\activate
 pip install -r requirements.txt
+copy .env.example .env
 
-# Add your keys to .env
-cp .env.example .env
-
-cd api
-uvicorn main:app --reload
+uvicorn app.main:app --reload
+celery -A app.workers.celery_app worker --loglevel=info --pool=solo
 ```
 
 ### Frontend
 ```bash
 cd frontend
 npm install
-# Add keys to .env.local
 npm run dev
 ```
 
@@ -193,7 +184,10 @@ GROQ_API_KEY=
 CLOUDINARY_CLOUD_NAME=
 CLOUDINARY_API_KEY=
 CLOUDINARY_API_SECRET=
-SECRET_KEY=
+REDIS_URL=redis://localhost:6379/2
+CELERY_BROKER_URL=redis://localhost:6379/0
+CELERY_RESULT_BACKEND=redis://localhost:6379/1
+ADMIN_EMAILS=
 ```
 
 **Frontend `.env.local`**

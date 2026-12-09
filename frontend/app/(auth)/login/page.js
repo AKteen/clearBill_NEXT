@@ -1,15 +1,16 @@
 "use client";
 import { useState } from "react";
 import { supabase } from "../../../lib/supabase";
+import { getMe } from "../../../lib/api";
 import { useRouter } from "next/navigation";
-import { FileText, Loader2 } from "lucide-react";
 import Image from "next/image";
-
+import Icon from "../../../components/Icon";
 
 export default function LoginPage() {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [isSignup, setIsSignup] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
@@ -25,10 +26,10 @@ export default function LoginPage() {
         if (error) throw error;
         setMessage("Check your email to confirm your account.");
       } else {
-        const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+        const { error } = await supabase.auth.signInWithPassword({ email, password });
         if (error) throw error;
-        localStorage.setItem("user_id", data.user.id);
-        router.push("/dashboard");
+        const me = await getMe();
+        router.push(me.role === "admin" ? "/admin" : "/dashboard");
       }
     } catch (err) {
       setError(err.message);
@@ -38,91 +39,192 @@ export default function LoginPage() {
   };
 
   return (
-    <div style={{
-      minHeight: "100vh", display: "flex", alignItems: "center",
-      justifyContent: "center", background: "var(--bg-secondary)", padding: "1rem"
-    }}>
-      <div style={{
-        width: "100%", maxWidth: "400px", background: "var(--bg)",
-        borderRadius: "16px", border: "1px solid var(--border)", padding: "2rem"
-      }}>
-        {/* Logo */}
-        <div style={{ display: "flex", alignItems: "center", gap: "10px", marginBottom: "1.5rem" }}>
-
-          <Image src="/logofont.png" alt="Logo" width={120} height={40} priority />
-          
-          
+    <div style={styles.screen}>
+      <div style={styles.card}>
+        <div style={styles.brand}>
+          <Image src="/logofont.png" alt="ClearBill" width={176} height={37} priority style={{ width: 176, height: 37 }} />
         </div>
 
-        <h1 style={{ fontSize: "20px", fontWeight: 600, marginBottom: "4px" }}>
-          {isSignup ? "Create account" : "Welcome back"}
-        </h1>
-        <p style={{ color: "var(--text-secondary)", fontSize: "13px", marginBottom: "1.5rem" }}>
+        <h1 style={styles.title}>{isSignup ? "Create account" : "Welcome back"}</h1>
+        <p style={styles.subtitle}>
           {isSignup ? "Start auditing invoices with AI" : "Sign in to your workspace"}
         </p>
 
-        <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
-          <input
-            type="email"
-            placeholder="Email address"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            style={{
-              width: "100%", padding: "10px 14px", borderRadius: "10px",
-              border: "1px solid var(--border)", background: "var(--bg-secondary)",
-              fontSize: "14px", color: "var(--text-primary)"
-            }}
-          />
-          <input
-            type="password"
-            placeholder="Password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && handleSubmit()}
-            style={{
-              width: "100%", padding: "10px 14px", borderRadius: "10px",
-              border: "1px solid var(--border)", background: "var(--bg-secondary)",
-              fontSize: "14px", color: "var(--text-primary)"
-            }}
-          />
+        <div style={styles.form}>
+          <label style={styles.field}>
+            <Icon name="mail" size={20} color="#98a2b3" />
+            <input
+              type="email"
+              placeholder="Email address"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              style={styles.input}
+            />
+          </label>
 
-          {error && (
-            <p style={{ fontSize: "13px", color: "var(--danger)", padding: "8px 12px", background: "var(--danger-light)", borderRadius: "8px" }}>
-              {error}
-            </p>
-          )}
-          {message && (
-            <p style={{ fontSize: "13px", color: "var(--success)", padding: "8px 12px", background: "var(--success-light)", borderRadius: "8px" }}>
-              {message}
-            </p>
-          )}
+          <label style={styles.field}>
+            <Icon name="lock" size={20} color="#98a2b3" />
+            <input
+              type={showPassword ? "text" : "password"}
+              placeholder="Password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && handleSubmit()}
+              style={styles.input}
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword((value) => !value)}
+              aria-label={showPassword ? "Hide password" : "Show password"}
+              style={styles.eye}
+            >
+              <Icon name={showPassword ? "visibility_off" : "visibility"} size={20} color="#98a2b3" />
+            </button>
+          </label>
 
-          <button
-            onClick={handleSubmit}
-            disabled={loading}
-            style={{
-              width: "100%", padding: "10px", borderRadius: "10px",
-              background: loading ? "var(--border)" : "var(--accent)",
-              color: "white", fontWeight: 600, fontSize: "14px",
-              border: "none", cursor: loading ? "not-allowed" : "pointer",
-              display: "flex", alignItems: "center", justifyContent: "center", gap: "8px"
-            }}
-          >
-            {loading && <Loader2 size={16} className="animate-spin" />}
-            {loading ? "Please wait..." : isSignup ? "Create account" : "Sign in"}
-          </button>
+          {error && <p style={styles.error}>{error}</p>}
+          {message && <p style={styles.success}>{message}</p>}
 
-          <button
-            onClick={() => { setIsSignup(!isSignup); setError(null); setMessage(null); }}
-            style={{
-              background: "none", border: "none", cursor: "pointer",
-              fontSize: "13px", color: "var(--text-secondary)", textAlign: "center", padding: "4px"
-            }}
-          >
-            {isSignup ? "Already have an account? Sign in" : "Don't have an account? Sign up"}
+          <button onClick={handleSubmit} disabled={loading} style={styles.button}>
+            {loading && <Icon name="progress_activity" size={18} color="#ffffff" spin />}
+            {loading ? "Please wait..." : isSignup ? "Sign up" : "Sign in"}
+            {!loading && <Icon name="arrow_forward" size={18} color="#ffffff" />}
           </button>
         </div>
+
+        <p style={styles.switchRow}>
+          {isSignup ? "Already have an account? " : "Don't have an account? "}
+          <button
+            type="button"
+            onClick={() => { setIsSignup(!isSignup); setError(null); setMessage(null); }}
+            style={styles.switch}
+          >
+            {isSignup ? "Sign in" : "Sign up"}
+          </button>
+        </p>
       </div>
     </div>
   );
 }
+
+const styles = {
+  screen: {
+    minHeight: "100vh",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    padding: "24px",
+    background: `
+      radial-gradient(ellipse 520px 380px at 0% 0%, rgba(186, 214, 255, 0.55), transparent 68%),
+      radial-gradient(ellipse 560px 420px at 100% 100%, rgba(191, 216, 255, 0.42), transparent 70%),
+      linear-gradient(180deg, #f8fafc 0%, #f4f7fb 100%)
+    `,
+  },
+  card: {
+    width: "100%",
+    maxWidth: "440px",
+    background: "#ffffff",
+    borderRadius: "28px",
+    padding: "42px 36px 32px",
+    textAlign: "center",
+  },
+  brand: {
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: "10px",
+    marginBottom: "28px",
+  },
+  brandName: {
+    fontSize: "22px",
+    fontWeight: 700,
+    color: "#1c2434",
+    letterSpacing: "-0.03em",
+  },
+  title: {
+    fontSize: "32px",
+    fontWeight: 700,
+    color: "#1c2434",
+    letterSpacing: "-0.04em",
+    marginBottom: "8px",
+  },
+  subtitle: {
+    color: "#8b93a7",
+    fontSize: "15px",
+    marginBottom: "28px",
+  },
+  form: {
+    display: "flex",
+    flexDirection: "column",
+    gap: "14px",
+    textAlign: "left",
+  },
+  field: {
+    display: "flex",
+    alignItems: "center",
+    gap: "10px",
+    background: "#f5f7fb",
+    border: "1px solid #e7ebf3",
+    borderRadius: "14px",
+    padding: "0 14px",
+    height: "52px",
+  },
+  input: {
+    flex: 1,
+    border: "none",
+    background: "transparent",
+    fontSize: "15px",
+    color: "#1c2434",
+    height: "100%",
+  },
+  eye: {
+    border: "none",
+    background: "transparent",
+    display: "flex",
+    padding: 0,
+    cursor: "pointer",
+  },
+  error: {
+    fontSize: "13px",
+    color: "#dc2626",
+    background: "#fee2e2",
+    borderRadius: "12px",
+    padding: "10px 12px",
+  },
+  success: {
+    fontSize: "13px",
+    color: "#16a34a",
+    background: "#dcfce7",
+    borderRadius: "12px",
+    padding: "10px 12px",
+  },
+  button: {
+    marginTop: "6px",
+    height: "52px",
+    border: "none",
+    borderRadius: "999px",
+    background: "#2f7cf6",
+    color: "#ffffff",
+    fontSize: "16px",
+    fontWeight: 600,
+    cursor: "pointer",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: "8px",
+  },
+  switchRow: {
+    marginTop: "22px",
+    fontSize: "14px",
+    color: "#8b93a7",
+  },
+  switch: {
+    border: "none",
+    background: "transparent",
+    color: "#2f7cf6",
+    fontWeight: 600,
+    fontSize: "14px",
+    cursor: "pointer",
+    padding: 0,
+  },
+};
