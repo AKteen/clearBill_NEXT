@@ -7,6 +7,7 @@ from pydantic import BaseModel
 
 from app.api.deps import assert_invoice_access, require_admin
 from app.services.events import log_event
+from app.api.routes.documents import DOCUMENT_COLUMNS
 from app.services.supabase import db
 
 router = APIRouter()
@@ -25,7 +26,7 @@ class DecisionBody(BaseModel):
 
 @router.post("/invoices/{invoice_id}/decision")
 def decide(invoice_id: str, body: DecisionBody, user: dict = Depends(require_admin)):
-    response = db().table("documents").select("*").eq("id", invoice_id).limit(1).execute()
+    response = db().table("documents").select(DOCUMENT_COLUMNS).eq("id", invoice_id).limit(1).execute()
     invoice = (response.data or [None])[0]
     assert_invoice_access(user, invoice)
     if invoice.get("status") == "processing":
@@ -47,5 +48,5 @@ def decide(invoice_id: str, body: DecisionBody, user: dict = Depends(require_adm
         "ai_recommendation": recommendation,
         "admin_overrode_ai": overrode,
     })
-    updated = db().table("documents").select("*").eq("id", invoice_id).limit(1).execute()
+    updated = db().table("documents").select(DOCUMENT_COLUMNS).eq("id", invoice_id).limit(1).execute()
     return {"success": True, "data": (updated.data or [update])[0]}

@@ -11,3 +11,8 @@ celery
 redis
 pydantic
 httpx
+cohere
+langchain
+langchain-groq
+langgraph
+langsmith

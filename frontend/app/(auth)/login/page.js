@@ -1,230 +1,98 @@
 "use client";
 import { useState } from "react";
-import { supabase } from "../../../lib/supabase";
-import { getMe } from "../../../lib/api";
 import { useRouter } from "next/navigation";
-import Image from "next/image";
-import Icon from "../../../components/Icon";
+import { ArrowRight, Eye, EyeOff, KeyRound, Lock, Mail, User } from "lucide-react";
+import { supabase } from "../../../lib/supabase";
+import { getMe, registerAccount, errorText } from "../../../lib/api";
+import { homeFor } from "../../../lib/auth";
+import { Button } from "../../../components/ui/button";
+import { Field } from "../../../components/ui/field";
+import { Logo } from "../../../components/ui/logo";
+import { Notice } from "../../../components/ui/notice";
 
 export default function LoginPage() {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [fullName, setFullName] = useState("");
+  const [joinCode, setJoinCode] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [isSignup, setIsSignup] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
-  const [message, setMessage] = useState(null);
 
-  const handleSubmit = async () => {
+  async function handleSubmit(event) {
+    event.preventDefault();
+    if (loading) return;
     setLoading(true);
     setError(null);
-    setMessage(null);
     try {
       if (isSignup) {
-        const { error } = await supabase.auth.signUp({ email, password });
-        if (error) throw error;
-        setMessage("Check your email to confirm your account.");
-      } else {
-        const { error } = await supabase.auth.signInWithPassword({ email, password });
-        if (error) throw error;
-        const me = await getMe();
-        router.push(me.role === "admin" ? "/admin" : "/dashboard");
+        await registerAccount({
+          full_name: fullName,
+          email,
+          password,
+          join_code: joinCode,
+        });
       }
+      const { error } = await supabase.auth.signInWithPassword({ email, password });
+      if (error) throw error;
+      const me = await getMe();
+      router.push(homeFor(me));
     } catch (err) {
-      setError(err.message);
+      setError(errorText(err, err.message || "Could not continue"));
     } finally {
       setLoading(false);
     }
-  };
+  }
 
   return (
-    <div style={styles.screen}>
-      <div style={styles.card}>
-        <div style={styles.brand}>
-          <Image src="/logofont.png" alt="ClearBill" width={176} height={37} priority style={{ width: 176, height: 37 }} />
-        </div>
-
-        <h1 style={styles.title}>{isSignup ? "Create account" : "Welcome back"}</h1>
-        <p style={styles.subtitle}>
+    <main className="flex h-screen overflow-y-auto bg-ink p-4 sm:p-6">
+      <div className="m-auto w-full max-w-[420px] rounded-3xl bg-surface p-6 sm:p-9">
+        <Logo className="mx-auto h-8" />
+        <h1 className="mt-8 text-center text-[28px] font-bold leading-tight tracking-tight">{isSignup ? "Create account" : "Welcome back"}</h1>
+        <p className="mt-1.5 text-center text-[15px] text-muted">
           {isSignup ? "Start auditing invoices with AI" : "Sign in to your workspace"}
         </p>
 
-        <div style={styles.form}>
-          <label style={styles.field}>
-            <Icon name="mail" size={20} color="#98a2b3" />
-            <input
-              type="email"
-              placeholder="Email address"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              style={styles.input}
-            />
-          </label>
+        <form onSubmit={handleSubmit} className="mt-7 grid gap-4">
+          {isSignup && (
+            <Field label="Full name" icon={User} autoComplete="name" required value={fullName} onChange={(e) => setFullName(e.target.value)} />
+          )}
+          <Field label="Email address" icon={Mail} type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+          <Field
+            label="Password"
+            icon={Lock}
+            type={showPassword ? "text" : "password"}
+            autoComplete={isSignup ? "new-password" : "current-password"}
+            required
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            trailing={
+              <Button variant="ghost" size="icon" onClick={() => setShowPassword((value) => !value)} aria-label={showPassword ? "Hide password" : "Show password"}>
+                {showPassword ? <EyeOff aria-hidden /> : <Eye aria-hidden />}
+              </Button>
+            }
+          />
+          {isSignup && (
+            <Field label="Organization join code" icon={KeyRound} autoComplete="off" required value={joinCode} onChange={(e) => setJoinCode(e.target.value)} />
+          )}
 
-          <label style={styles.field}>
-            <Icon name="lock" size={20} color="#98a2b3" />
-            <input
-              type={showPassword ? "text" : "password"}
-              placeholder="Password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && handleSubmit()}
-              style={styles.input}
-            />
-            <button
-              type="button"
-              onClick={() => setShowPassword((value) => !value)}
-              aria-label={showPassword ? "Hide password" : "Show password"}
-              style={styles.eye}
-            >
-              <Icon name={showPassword ? "visibility_off" : "visibility"} size={20} color="#98a2b3" />
-            </button>
-          </label>
+          {error && <Notice>{error}</Notice>}
 
-          {error && <p style={styles.error}>{error}</p>}
-          {message && <p style={styles.success}>{message}</p>}
-
-          <button onClick={handleSubmit} disabled={loading} style={styles.button}>
-            {loading && <Icon name="progress_activity" size={18} color="#ffffff" spin />}
+          <Button type="submit" size="lg" loading={loading} className="mt-1 w-full">
             {loading ? "Please wait..." : isSignup ? "Sign up" : "Sign in"}
-            {!loading && <Icon name="arrow_forward" size={18} color="#ffffff" />}
-          </button>
-        </div>
+            {!loading && <ArrowRight aria-hidden />}
+          </Button>
+        </form>
 
-        <p style={styles.switchRow}>
+        <p className="mt-6 text-center text-sm text-muted">
           {isSignup ? "Already have an account? " : "Don't have an account? "}
-          <button
-            type="button"
-            onClick={() => { setIsSignup(!isSignup); setError(null); setMessage(null); }}
-            style={styles.switch}
-          >
+          <Button variant="link" size="bare" className="text-sm" onClick={() => { setIsSignup(!isSignup); setError(null); }}>
             {isSignup ? "Sign in" : "Sign up"}
-          </button>
+          </Button>
         </p>
       </div>
-    </div>
+    </main>
   );
 }
-
-const styles = {
-  screen: {
-    minHeight: "100vh",
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    padding: "24px",
-    background: `
-      radial-gradient(ellipse 520px 380px at 0% 0%, rgba(186, 214, 255, 0.55), transparent 68%),
-      radial-gradient(ellipse 560px 420px at 100% 100%, rgba(191, 216, 255, 0.42), transparent 70%),
-      linear-gradient(180deg, #f8fafc 0%, #f4f7fb 100%)
-    `,
-  },
-  card: {
-    width: "100%",
-    maxWidth: "440px",
-    background: "#ffffff",
-    borderRadius: "28px",
-    padding: "42px 36px 32px",
-    textAlign: "center",
-  },
-  brand: {
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: "10px",
-    marginBottom: "28px",
-  },
-  brandName: {
-    fontSize: "22px",
-    fontWeight: 700,
-    color: "#1c2434",
-    letterSpacing: "-0.03em",
-  },
-  title: {
-    fontSize: "32px",
-    fontWeight: 700,
-    color: "#1c2434",
-    letterSpacing: "-0.04em",
-    marginBottom: "8px",
-  },
-  subtitle: {
-    color: "#8b93a7",
-    fontSize: "15px",
-    marginBottom: "28px",
-  },
-  form: {
-    display: "flex",
-    flexDirection: "column",
-    gap: "14px",
-    textAlign: "left",
-  },
-  field: {
-    display: "flex",
-    alignItems: "center",
-    gap: "10px",
-    background: "#f5f7fb",
-    border: "1px solid #e7ebf3",
-    borderRadius: "14px",
-    padding: "0 14px",
-    height: "52px",
-  },
-  input: {
-    flex: 1,
-    border: "none",
-    background: "transparent",
-    fontSize: "15px",
-    color: "#1c2434",
-    height: "100%",
-  },
-  eye: {
-    border: "none",
-    background: "transparent",
-    display: "flex",
-    padding: 0,
-    cursor: "pointer",
-  },
-  error: {
-    fontSize: "13px",
-    color: "#dc2626",
-    background: "#fee2e2",
-    borderRadius: "12px",
-    padding: "10px 12px",
-  },
-  success: {
-    fontSize: "13px",
-    color: "#16a34a",
-    background: "#dcfce7",
-    borderRadius: "12px",
-    padding: "10px 12px",
-  },
-  button: {
-    marginTop: "6px",
-    height: "52px",
-    border: "none",
-    borderRadius: "999px",
-    background: "#2f7cf6",
-    color: "#ffffff",
-    fontSize: "16px",
-    fontWeight: 600,
-    cursor: "pointer",
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: "8px",
-  },
-  switchRow: {
-    marginTop: "22px",
-    fontSize: "14px",
-    color: "#8b93a7",
-  },
-  switch: {
-    border: "none",
-    background: "transparent",
-    color: "#2f7cf6",
-    fontWeight: 600,
-    fontSize: "14px",
-    cursor: "pointer",
-    padding: 0,
-  },
-};

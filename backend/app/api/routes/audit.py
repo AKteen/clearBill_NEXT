@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Depends
 
-from app.api.deps import get_current_user
+from app.api.deps import get_current_user, require_member
 from app.services.supabase import db
 
 router = APIRouter()
@@ -12,15 +12,16 @@ def me(user: dict = Depends(get_current_user)):
         "success": True,
         "data": {
             "id": user["id"],
-            "email": user.get("email"),
+            "full_name": user.get("full_name"),
             "role": user.get("role"),
             "organization_id": user.get("organization_id"),
+            "membership_status": user.get("membership_status") or "approved",
         },
     }
 
 
 @router.get("/audit/stats")
-def get_audit_stats(user: dict = Depends(get_current_user)):
+def get_audit_stats(user: dict = Depends(require_member)):
     query = (
         db().table("documents")
         .select("status, compliance_score, is_compliant")

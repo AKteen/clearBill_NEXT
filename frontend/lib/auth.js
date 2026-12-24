@@ -18,3 +18,9 @@ export async function requireAuth(router) {
   }
   return user;
 }
+
+export function homeFor(me) {
+  if (me?.role === "admin") return "/admin";
+  if (me?.membership_status === "approved") return "/dashboard";
+  return "/standby";
+}

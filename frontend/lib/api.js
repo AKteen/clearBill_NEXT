@@ -31,6 +31,46 @@ export async function getMe() {
   return response.data.data;
 }
 
+export async function registerAccount(payload) {
+  const response = await api.post("/api/register", payload);
+  return response.data;
+}
+
+export async function updateName(full_name) {
+  const response = await api.patch("/api/me", { full_name });
+  return response.data.data;
+}
+
+export async function changePassword(current_password, new_password) {
+  const response = await api.post("/api/me/password", { current_password, new_password });
+  return response.data;
+}
+
+export async function getJoinStatus() {
+  const response = await api.get("/api/join/status");
+  return response.data.data;
+}
+
+export async function requestJoin(join_code) {
+  const response = await api.post("/api/join/request", { join_code });
+  return response.data;
+}
+
+export async function getOrganization() {
+  const response = await api.get("/api/organization");
+  return response.data.data;
+}
+
+export async function getJoinRequests() {
+  const response = await api.get("/api/join-requests");
+  return response.data.data;
+}
+
+export async function decideJoinRequest(id, action) {
+  const response = await api.post(`/api/join-requests/${id}/${action}`);
+  return response.data;
+}
+
 export async function uploadInvoice(file, onProgress) {
   const formData = new FormData();
   formData.append("file", file);
@@ -50,21 +90,44 @@ export async function getDocuments() {
   return response.data;
 }
 
-export async function getDocument(id) {
-  const response = await api.get(`/api/documents/${id}`);
-  return response.data;
+async function blobError(err, fallback) {
+  const data = err?.response?.data;
+  if (data instanceof Blob) {
+    try {
+      const parsed = JSON.parse(await data.text());
+      const detail = parsed?.detail;
+      if (typeof detail === "string") return detail;
+      if (detail?.message) return detail.message;
+    } catch {
+      return fallback;
+    }
+  }
+  return errorText(err, fallback);
 }
 
-export async function pollDocument(id, { interval = 2000, timeout = 180000 } = {}) {
-  const started = Date.now();
-  while (Date.now() - started < timeout) {
-    const response = await getDocument(id);
-    const doc = response.data;
-    if (doc?.status && doc.status !== "processing") return doc;
-    await new Promise((resolve) => setTimeout(resolve, interval));
+export async function openInvoiceFile(id) {
+  try {
+    const response = await api.get(`/api/documents/${id}/file`, { responseType: "blob" });
+    const type = (response.headers["content-type"] || response.data.type || "application/octet-stream").split(";")[0];
+    if (type.includes("application/json")) {
+      const parsed = JSON.parse(await response.data.text());
+      throw new Error(parsed?.detail || "Could not open the invoice");
+    }
+    const blob = new Blob([response.data], { type });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 300000);
+  } catch (err) {
+    if (err instanceof Error && !err.response) throw err;
+    const message = await blobError(err, "Could not open the invoice");
+    throw new Error(message);
   }
-  const response = await getDocument(id);
-  return response.data;
 }
 
 export async function getAuditStats() {

@@ -1,71 +1,102 @@
-from app.services.cache import VENDOR_TTL, cache_get, cache_set
+from app.agents.checks import check_result
 from app.services.supabase import db
 
 
 def check_vendor(org_id: str, vendor_name: str | None, exclude_id: str) -> dict:
     if not vendor_name:
+        result = check_result(
+            "vendor",
+            "flag",
+            "Vendor name is missing.",
+            evidence={"branch": "missing_vendor"},
+        )
         return {
             "branch": "missing_vendor",
-            "force_anomaly": False,
-            "violations": [],
-            "vendor_history": {"found": False},
+            "violations": [{
+                "rule": "vendor_missing",
+                "field": "vendor_name",
+                "message": "Vendor name is missing",
+                "severity": "medium",
+            }],
+            "vendor_history": {"found": False, "history_count": 0},
+            "result": result,
         }
 
-    key = f"vendor:{org_id}:{vendor_name.strip().lower()}"
-    history = cache_get(key)
-    if not isinstance(history, dict):
-        history = _load_history(org_id, vendor_name, exclude_id)
-        cache_set(key, history, VENDOR_TTL)
-    else:
-        history = dict(history)
+    records = _load_records(org_id, vendor_name, exclude_id)
+    record_ids = [row["id"] for row in records]
+    flagged_ids = [
+        row["id"] for row in records
+        if row.get("status") in ("rejected", "flagged")
+    ]
+    history = {
+        "found": bool(records),
+        "history_count": len(records),
+        "prior_flagged_ids": flagged_ids,
+    }
 
-    violations = []
-    if history.get("found") and history.get("is_risky_vendor"):
-        violations.append({
-            "rule": "vendor_risk",
-            "field": "vendor_name",
-            "message": f"Vendor '{vendor_name}' has {history['rejection_rate']}% rejection rate",
-            "severity": "high",
-        })
-        branch = "risky"
-        force_anomaly = True
-    elif history.get("found"):
-        branch = "known"
-        force_anomaly = False
-    else:
-        branch = "new_vendor"
-        force_anomaly = True
+    if not records:
+        result = check_result(
+            "vendor",
+            "flag",
+            f"Vendor '{vendor_name}' has not appeared on a prior invoice in this organization.",
+            evidence={"branch": "new_vendor"},
+        )
+        return {
+            "branch": "new_vendor",
+            "violations": [{
+                "rule": "vendor_new",
+                "field": "vendor_name",
+                "message": f"Vendor '{vendor_name}' is new to this organization",
+                "severity": "low",
+            }],
+            "vendor_history": history,
+            "result": result,
+        }
 
+    if flagged_ids:
+        result = check_result(
+            "vendor",
+            "flag",
+            f"Vendor '{vendor_name}' has a prior rejected or flagged invoice.",
+            evidence={"branch": "prior_flag", "history_count": len(records)},
+            record_ids=flagged_ids,
+        )
+        return {
+            "branch": "prior_flag",
+            "violations": [{
+                "rule": "vendor_prior_flag",
+                "field": "vendor_name",
+                "message": f"Vendor '{vendor_name}' has a prior rejected or flagged invoice",
+                "severity": "high",
+            }],
+            "vendor_history": history,
+            "result": result,
+        }
+
+    result = check_result(
+        "vendor",
+        "pass",
+        f"Vendor '{vendor_name}' was seen before and has no prior rejected or flagged invoice.",
+        evidence={"branch": "known", "history_count": len(records)},
+        record_ids=record_ids,
+    )
     return {
-        "branch": branch,
-        "force_anomaly": force_anomaly,
-        "violations": violations,
+        "branch": "known",
+        "violations": [],
         "vendor_history": history,
+        "result": result,
     }
 
 
-def _load_history(org_id: str, vendor_name: str, exclude_id: str) -> dict:
+def _load_records(org_id: str, vendor_name: str, exclude_id: str) -> list:
     response = (
         db().table("documents")
-        .select("id, status, is_compliant")
+        .select("id, status")
         .eq("organization_id", org_id)
         .ilike("extracted_data->>vendor_name", f"%{vendor_name}%")
         .neq("id", exclude_id)
         .order("created_at", desc=True)
-        .limit(10)
+        .limit(20)
         .execute()
     )
-    records = response.data or []
-    if not records:
-        return {"found": False, "history_count": 0}
-
-    decided = [row for row in records if row.get("status") in ("approved", "rejected")]
-    sample = decided or records
-    rejected = sum(1 for row in sample if row.get("status") == "rejected")
-    rate = round(rejected / len(sample) * 100, 1) if sample else 0
-    return {
-        "found": True,
-        "history_count": len(records),
-        "rejection_rate": rate,
-        "is_risky_vendor": rate > 50,
-    }
+    return response.data or []

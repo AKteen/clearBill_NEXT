@@ -21,6 +21,8 @@ class InvoiceExtraction(BaseModel):
     amount_tax: float | None = None
     amount_total: float | None = None
     currency: str | None = None
+    currency_mark: str | None = None
+    currency_clues: list[str] | None = None
     line_items: list[LineItem] = Field(default_factory=list)
     payment_method: str | None = None
     is_invoice: bool = False
