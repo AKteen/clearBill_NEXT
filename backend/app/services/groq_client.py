@@ -2,10 +2,7 @@ import base64
 
 from groq import Groq
 
-from app.config import GROQ_API_KEY, GROQ_TIMEOUT_SECONDS
-
-TEXT_MODEL = "llama-3.3-70b-versatile"
-VISION_MODEL = "meta-llama/llama-4-scout-17b-16e-instruct"
+from app.config import GROQ_API_KEY, GROQ_TEXT_MODEL, GROQ_TIMEOUT_SECONDS, GROQ_VISION_MODEL
 
 client = Groq(api_key=GROQ_API_KEY, timeout=GROQ_TIMEOUT_SECONDS)
 
@@ -33,7 +30,7 @@ def call_groq_text(prompt: str, system: str = "") -> dict:
         messages.append({"role": "system", "content": system})
     messages.append({"role": "user", "content": prompt})
     response = client.chat.completions.create(
-        model=TEXT_MODEL,
+        model=GROQ_TEXT_MODEL,
         messages=messages,
         max_tokens=2000,
         temperature=0.1,
@@ -60,7 +57,7 @@ def call_groq_vision(image_bytes: bytes, prompt: str, mime_type: str = "image/jp
         ],
     })
     response = client.chat.completions.create(
-        model=VISION_MODEL,
+        model=GROQ_VISION_MODEL,
         messages=messages,
         max_tokens=2000,
         temperature=0.1,

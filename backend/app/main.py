@@ -1,6 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.api.routes.account import router as account_router
 from app.api.routes.audit import router as audit_router
 from app.api.routes.decisions import router as decisions_router
 from app.api.routes.documents import router as documents_router
@@ -19,8 +20,10 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
+    expose_headers=["Content-Type", "Content-Disposition"],
 )
 
+app.include_router(account_router, prefix="/api")
 app.include_router(upload_router, prefix="/api")
 app.include_router(documents_router, prefix="/api")
 app.include_router(decisions_router, prefix="/api")

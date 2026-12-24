@@ -1,5 +1,6 @@
 from datetime import datetime, timedelta, timezone
 
+from app.agents.checks import check_result
 from app.agents.numbers import safe_float
 from app.services.cache import POLICY_TTL, cache_get, cache_set
 from app.services.fx import to_usd
@@ -52,9 +53,9 @@ def check_policies(data: dict, org_id: str) -> dict:
     policies = load_policies(org_id)
     text = _search_text(data)
     violations = []
+    gaps = []
     amount = safe_float(data.get("amount_total"))
-    currency = data.get("currency") or "USD"
-    amount_usd = to_usd(amount, currency) if amount is not None else None
+    amount_usd = to_usd(amount, data.get("currency")) if amount is not None else None
     general_max = None
 
     for policy in policies:
@@ -67,7 +68,12 @@ def check_policies(data: dict, org_id: str) -> dict:
         if category == "general" and cap_usd is not None:
             general_max = cap_usd
 
-        if cap_usd is not None and amount_usd is not None and amount_usd > cap_usd:
+        if max_amount is not None and cap_usd is None:
+            gaps.append(f"Policy #{policy['id']} uses an unknown currency '{policy_currency}'")
+        elif cap_usd is not None and amount_usd is None:
+            missing = "an amount" if amount is None else "a known currency"
+            gaps.append(f"Policy #{policy['id']} needs {missing}")
+        elif cap_usd is not None and amount_usd is not None and amount_usd > cap_usd:
             label = category or "amount"
             violations.append({
                 "rule": "policy_amount",
@@ -102,7 +108,9 @@ def check_policies(data: dict, org_id: str) -> dict:
 
         window = policy.get("date_window_days")
         invoice_date = _parse_date(data.get("date"))
-        if window and invoice_date:
+        if window and not invoice_date:
+            gaps.append(f"Policy #{policy['id']} needs a date")
+        elif window and invoice_date:
             oldest = datetime.now(timezone.utc).date() - timedelta(days=int(window))
             if invoice_date < oldest:
                 violations.append({
@@ -113,11 +121,28 @@ def check_policies(data: dict, org_id: str) -> dict:
                     "severity": "medium",
                 })
 
+    if violations:
+        status = "flag"
+        reason = "; ".join(item["message"] for item in violations)
+    elif gaps:
+        status = "insufficient_data"
+        reason = "; ".join(gaps)
+    else:
+        status = "pass"
+        reason = "Invoice matches the enabled company policies."
+
     return {
         "violations": violations,
         "amount_usd": amount_usd,
         "general_max": general_max,
         "policies_checked": len(policies),
+        "result": check_result(
+            "policy",
+            status,
+            reason,
+            evidence={"policies_checked": len(policies), "gaps": gaps},
+            record_ids=[item["policy_id"] for item in violations if item.get("policy_id") is not None],
+        ),
     }
 
 

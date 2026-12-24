@@ -2,41 +2,32 @@
 @tailwind components;
 @tailwind utilities;
 
-:root {
-  --bg: #ffffff;
-  --bg-secondary: #f7f7f8;
-  --bg-tertiary: #f0f0f2;
-  --border: #e4e4e7;
-  --border-hover: #d1d1d6;
-  --accent: #6c63ff;
-  --accent-light: #ede9ff;
-  --accent-hover: #574fd6;
-  --success: #16a34a;
-  --success-light: #dcfce7;
-  --danger: #dc2626;
-  --danger-light: #fee2e2;
-  --warning: #d97706;
-  --warning-light: #fef3c7;
-  --text-primary: #09090b;
-  --text-secondary: #71717a;
-  --text-muted: #a1a1aa;
-  --sidebar-width: 280px;
-}
+:root { color-scheme: dark; }
 
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 html, body { height: 100%; overflow: hidden; }
 body {
-  background: #ffffff;
-  color: #09090b;
+  background: theme("colors.ink");
+  color: theme("colors.content");
   font-family: "Google Sans Flex", "Google Sans", sans-serif;
   font-size: 14px;
   line-height: 1.5;
 }
-::-webkit-scrollbar { width: 4px; }
-::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb { background: #e4e4e7; border-radius: 4px; }
-input, textarea, button { outline: none; font-family: inherit; }
-@keyframes spin {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
+input, textarea, select, button { font-family: inherit; }
+:focus-visible { outline: 2px solid theme("colors.accent"); outline-offset: 2px; }
+::placeholder { color: theme("colors.muted"); opacity: 0.75; }
+::selection { background: rgba(92, 196, 255, 0.35); }
+
+* { scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.18) transparent; }
+
+/* Chrome paints autofilled fields light blue unless this is overridden. */
+input:-webkit-autofill { box-shadow: 0 0 0 1000px theme("colors.ink") inset; }
+input:-webkit-autofill:focus { box-shadow: 0 0 0 1000px theme("colors.raised") inset; }
+input:-webkit-autofill, input:-webkit-autofill:focus {
+  -webkit-text-fill-color: theme("colors.content");
+  caret-color: theme("colors.content");
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
 }

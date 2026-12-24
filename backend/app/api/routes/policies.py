@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
-from app.api.deps import get_current_user, require_admin
+from app.api.deps import require_admin, require_member
 from app.services.cache import cache_delete
 from app.services.supabase import db
 
@@ -19,7 +19,7 @@ class PolicyUpdate(BaseModel):
 
 
 @router.get("/policies")
-def list_policies(user: dict = Depends(get_current_user)):
+def list_policies(user: dict = Depends(require_member)):
     response = (
         db().table("policies")
         .select("*")

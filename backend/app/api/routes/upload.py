@@ -3,7 +3,7 @@ from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from fastapi.responses import JSONResponse
 
 from app.agents.duplicate import file_hash, find_exact
-from app.api.deps import get_current_user
+from app.api.deps import require_member
 from app.config import ALLOWED_EXTENSIONS, MAX_FILE_SIZE
 from app.services.cache import allow_upload
 from app.services.cloudinary import upload_file
@@ -21,7 +21,7 @@ def _file_type(filename: str) -> str:
 @router.post("/upload")
 async def upload_invoice(
     file: UploadFile = File(...),
-    user: dict = Depends(get_current_user),
+    user: dict = Depends(require_member),
 ):
     file_bytes = await file.read()
     file_type = _file_type(file.filename or "")
@@ -55,6 +55,8 @@ async def upload_invoice(
         "file_type": file_type,
         "file_hash": digest,
         "cloudinary_url": stored["url"],
+        "cloudinary_public_id": stored["public_id"],
+        "cloudinary_resource_type": stored["resource_type"],
         "extracted_data": {},
         "audit_result": {},
         "is_compliant": False,
@@ -65,7 +67,14 @@ async def upload_invoice(
         saved = db().table("documents").insert(record).execute()
     except Exception as exc:
         text = str(exc).lower()
-        if "duplicate" in text or "23505" in text:
+        if "cloudinary_public_id" in text or "cloudinary_resource_type" in text:
+            record.pop("cloudinary_public_id", None)
+            record.pop("cloudinary_resource_type", None)
+            try:
+                saved = db().table("documents").insert(record).execute()
+            except Exception as retry_exc:
+                raise HTTPException(status_code=400, detail="Could not store invoice") from retry_exc
+        elif "duplicate" in text or "23505" in text:
             existing = find_exact(digest)
             raise HTTPException(
                 status_code=409,
@@ -74,7 +83,8 @@ async def upload_invoice(
                     "duplicate_id": existing["id"] if existing else None,
                 },
             ) from exc
-        raise HTTPException(status_code=400, detail="Could not store invoice") from exc
+        else:
+            raise HTTPException(status_code=400, detail="Could not store invoice") from exc
     invoice = (saved.data or [None])[0]
     if not invoice:
         raise HTTPException(status_code=400, detail="Could not store invoice")

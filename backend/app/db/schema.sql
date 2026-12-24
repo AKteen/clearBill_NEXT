@@ -1,13 +1,18 @@
--- Apply once in the Supabase SQL editor.
+-- For a new, empty project. To upgrade an existing database, run apply_once.sql instead.
 -- Service-role API calls bypass RLS. These policies protect the anon key.
 
 create extension if not exists pgcrypto;
+create extension if not exists vector;
 
 create table if not exists organizations (
   id uuid primary key default gen_random_uuid(),
   name text not null,
+  join_code text unique,
   created_at timestamptz not null default now()
 );
+
+alter table organizations add column if not exists join_code text;
+create unique index if not exists organizations_join_code_idx on organizations (join_code);
 
 insert into organizations (id, name)
 values ('00000000-0000-0000-0000-000000000001', 'ClearBill')
@@ -18,6 +23,8 @@ create table if not exists profiles (
   organization_id uuid not null references organizations(id),
   role text not null default 'employee' check (role in ('employee', 'admin')),
   email text,
+  full_name text,
+  membership_status text not null default 'pending' check (membership_status in ('pending', 'approved', 'rejected')),
   created_at timestamptz not null default now()
 );
 
@@ -80,6 +87,23 @@ alter table documents add column if not exists agent_trace jsonb not null defaul
 alter table documents add column if not exists amount_original numeric;
 alter table documents add column if not exists currency text;
 alter table documents add column if not exists amount_usd numeric;
+alter table documents add column if not exists embedding vector(1536);
+alter table documents add column if not exists cloudinary_public_id text;
+alter table documents add column if not exists cloudinary_resource_type text;
+
+create table if not exists join_requests (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references profiles(id) on delete cascade,
+  organization_id uuid not null references organizations(id),
+  status text not null default 'pending' check (status in ('pending', 'approved', 'rejected')),
+  created_at timestamptz not null default now()
+);
+
+create index if not exists join_requests_org_idx on join_requests (organization_id, status);
+
+update organizations
+set join_code = 'CLEAR01'
+where id = '00000000-0000-0000-0000-000000000001' and join_code is null;
 
 update documents set status = 'needs_review' where status = 'review';
 update documents
@@ -98,6 +122,7 @@ create table if not exists audit_events (
 create index if not exists documents_org_idx on documents (organization_id);
 create index if not exists documents_user_idx on documents (user_id);
 create index if not exists documents_hash_idx on documents (file_hash);
+create index if not exists documents_embedding_idx on documents using hnsw (embedding vector_cosine_ops);
 create index if not exists audit_events_invoice_idx on audit_events (invoice_id);
 
 create or replace function public.handle_new_user()
@@ -107,12 +132,14 @@ security definer
 set search_path = public
 as $$
 begin
-  insert into public.profiles (id, organization_id, role, email)
+  insert into public.profiles (id, organization_id, role, email, full_name, membership_status)
   values (
     new.id,
     '00000000-0000-0000-0000-000000000001',
     'employee',
-    new.email
+    new.email,
+    nullif(trim(new.raw_user_meta_data->>'full_name'), ''),
+    'pending'
   )
   on conflict (id) do nothing;
   return new;
@@ -131,7 +158,8 @@ stable
 security definer
 set search_path = public
 as $$
-  select organization_id from public.profiles where id = auth.uid()
+  select organization_id from public.profiles
+  where id = auth.uid() and (role = 'admin' or membership_status = 'approved')
 $$;
 
 create or replace function public.request_role()
@@ -145,6 +173,7 @@ as $$
 $$;
 
 alter table profiles enable row level security;
+alter table join_requests enable row level security;
 alter table documents enable row level security;
 alter table policies enable row level security;
 alter table audit_events enable row level security;
@@ -153,6 +182,15 @@ alter table organizations enable row level security;
 drop policy if exists profiles_select_self on profiles;
 create policy profiles_select_self on profiles
   for select using (id = auth.uid());
+
+drop policy if exists join_requests_select_scope on join_requests;
+create policy join_requests_select_scope on join_requests
+  for select using (
+    user_id = auth.uid()
+    or (organization_id = public.request_org() and public.request_role() = 'admin')
+  );
+
+-- Only the backend (service role) writes membership.
 
 drop policy if exists organizations_select_member on organizations;
 create policy organizations_select_member on organizations
@@ -203,13 +241,36 @@ create policy audit_events_select_scope on audit_events
 
 grant usage on schema public to anon, authenticated, service_role;
 grant select, insert, update, delete on all tables in schema public to anon, authenticated, service_role;
+revoke all on join_requests from anon, authenticated;
+grant select on join_requests to authenticated;
 grant usage, select on all sequences in schema public to anon, authenticated, service_role;
+
+create or replace function public.match_invoice_embeddings(
+  query_embedding vector(1536),
+  match_org uuid,
+  exclude_id uuid,
+  match_threshold float,
+  match_count int
+)
+returns table (id uuid, similarity float)
+language sql
+stable
+as $$
+  select d.id, (1 - (d.embedding <=> query_embedding))::float as similarity
+  from documents d
+  where d.organization_id = match_org
+    and d.id <> exclude_id
+    and d.embedding is not null
+    and (1 - (d.embedding <=> query_embedding)) >= match_threshold
+  order by d.embedding <=> query_embedding
+  limit match_count;
+$$;
+
+grant execute on function public.match_invoice_embeddings(vector, uuid, uuid, float, int) to anon, authenticated, service_role;
 
 alter table profiles enable row level security;
 
 drop policy if exists profiles_insert_self on profiles;
-create policy profiles_insert_self on profiles
-  for insert with check (id = auth.uid() and role = 'employee');
 
 drop policy if exists documents_update_owner_processing on documents;
 create policy documents_update_owner_processing on documents
