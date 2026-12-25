@@ -7,6 +7,10 @@ module.exports = {
   ],
   theme: {
     extend: {
+      fontFamily: {
+        // Only for the ClearBill name beside the icon.
+        brand: ['"Rethink Sans"', '"Google Sans Flex"', "sans-serif"],
+      },
       colors: {
         // Surfaces are separated by shade, not by border lines.
         ink: "#111214",
@@ -15,8 +19,8 @@ module.exports = {
         lifted: "#373B40",
         content: "#FFFFFF",
         muted: "#A9AEB5",
-        accent: "#5CC4FF",
-        "accent-hover": "#85D3FF",
+        accent: "#00BFFF", // deepskyblue
+        "accent-hover": "#4DD2FF",
         alert: "#E34D16",
         "alert-hover": "#F0632F",
         // #E34D16 is too dark for small text on these backgrounds.

@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { ArrowRight, Eye, EyeOff, KeyRound, Lock, Mail, User } from "lucide-react";
 import { supabase } from "../../../lib/supabase";
@@ -46,37 +47,64 @@ export default function LoginPage() {
     }
   }
 
-  return (
-    <main className="flex h-screen overflow-y-auto bg-ink p-4 sm:p-6">
-      <div className="m-auto w-full max-w-[420px] rounded-3xl bg-surface p-6 sm:p-9">
-        <Logo className="mx-auto h-8" />
-        <h1 className="mt-8 text-center text-[28px] font-bold leading-tight tracking-tight">{isSignup ? "Create account" : "Welcome back"}</h1>
-        <p className="mt-1.5 text-center text-[15px] text-muted">
-          {isSignup ? "Start auditing invoices with AI" : "Sign in to your workspace"}
-        </p>
+  const fieldBg = "bg-surface hover:bg-raised focus:bg-raised";
 
-        <form onSubmit={handleSubmit} className="mt-7 grid gap-4">
-          {isSignup && (
-            <Field label="Full name" icon={User} autoComplete="name" required value={fullName} onChange={(e) => setFullName(e.target.value)} />
-          )}
-          <Field label="Email address" icon={Mail} type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
-          <Field
-            label="Password"
-            icon={Lock}
-            type={showPassword ? "text" : "password"}
-            autoComplete={isSignup ? "new-password" : "current-password"}
-            required
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            trailing={
-              <Button variant="ghost" size="icon" onClick={() => setShowPassword((value) => !value)} aria-label={showPassword ? "Hide password" : "Show password"}>
-                {showPassword ? <EyeOff aria-hidden /> : <Eye aria-hidden />}
-              </Button>
-            }
-          />
-          {isSignup && (
-            <Field label="Organization join code" icon={KeyRound} autoComplete="off" required value={joinCode} onChange={(e) => setJoinCode(e.target.value)} />
-          )}
+  return (
+    <main className="flex h-screen overflow-hidden bg-[#090A0C] font-brand">
+      <div className="relative hidden h-full aspect-[819/1024] max-w-[50vw] shrink-0 overflow-hidden bg-black lg:block">
+        <Image
+          src="/login-hero.png"
+          alt="ClearBill"
+          fill
+          priority
+          sizes="50vw"
+          className="object-cover object-center"
+        />
+        <div className="pointer-events-none absolute left-7 top-7 z-20">
+          <Logo className="text-[22px]" iconClassName="size-8" />
+        </div>
+        <div className="pointer-events-none absolute bottom-7 left-7 right-7 z-20">
+          <p className="inline-block bg-gradient-to-r from-white via-zinc-200 to-zinc-400 bg-clip-text text-[28px] font-bold leading-tight tracking-tight text-transparent">
+            Clarity starts here.
+          </p>
+          <p className="mt-1.5 text-[14.5px] font-medium tracking-wide text-zinc-300/85">
+            Bring every invoice into focus.
+          </p>
+        </div>
+      </div>
+
+      <div className="flex h-full min-w-0 flex-1 overflow-y-auto p-6 sm:p-10">
+        <div className="m-auto w-full max-w-[380px]">
+          <Logo className="mb-8 flex justify-center text-[28px] lg:hidden" iconClassName="size-10" />
+          <h1 className="text-center text-[30px] font-bold leading-tight tracking-tight">{isSignup ? "Create account" : "Welcome back"}</h1>
+          <p className="mt-1.5 text-center text-[15px] text-muted">
+            {isSignup ? "Start auditing invoices with AI" : "Sign in to your workspace"}
+          </p>
+
+          <form onSubmit={handleSubmit} className="mt-8 grid gap-4">
+            {isSignup && (
+              <Field label="Full name" icon={User} placeholder="Your full name" autoComplete="name" required inputClassName={fieldBg} value={fullName} onChange={(e) => setFullName(e.target.value)} />
+            )}
+            <Field label="Email address" icon={Mail} type="email" placeholder="you@company.com" autoComplete="email" required inputClassName={fieldBg} value={email} onChange={(e) => setEmail(e.target.value)} />
+            <Field
+              label="Password"
+              icon={Lock}
+              type={showPassword ? "text" : "password"}
+              placeholder={isSignup ? "Create a password" : "Enter your password"}
+              autoComplete={isSignup ? "new-password" : "current-password"}
+              required
+              inputClassName={fieldBg}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              trailing={
+                <Button variant="ghost" size="icon" onClick={() => setShowPassword((value) => !value)} aria-label={showPassword ? "Hide password" : "Show password"}>
+                  {showPassword ? <EyeOff aria-hidden /> : <Eye aria-hidden />}
+                </Button>
+              }
+            />
+            {isSignup && (
+              <Field label="Organization join code" icon={KeyRound} placeholder="e.g. CLEAR01" autoComplete="off" required inputClassName={fieldBg} value={joinCode} onChange={(e) => setJoinCode(e.target.value)} />
+            )}
 
           {error && <Notice>{error}</Notice>}
 
@@ -92,6 +120,7 @@ export default function LoginPage() {
             {isSignup ? "Sign in" : "Sign up"}
           </Button>
         </p>
+        </div>
       </div>
     </main>
   );

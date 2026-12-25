@@ -10,6 +10,7 @@ import { Button } from "../../components/ui/button";
 import { Checkbox, Field, Select, controlClass } from "../../components/ui/field";
 import { Logo } from "../../components/ui/logo";
 import { Notice } from "../../components/ui/notice";
+import { SettingsModal } from "../../components/settings-modal";
 import { Sidebar, SidebarFooter, SidebarItem, SidebarSection, SidebarToggle, useSidebar } from "../../components/ui/sidebar";
 import { StatCard } from "../../components/ui/stat-card";
 import { Tabs } from "../../components/ui/tabs";
@@ -42,6 +43,7 @@ export default function AdminPage() {
   const [profile, setProfile] = useState(null);
   const [joinCode, setJoinCode] = useState("");
   const [requests, setRequests] = useState([]);
+  const [settingsOpen, setSettingsOpen] = useState(false);
 
   useEffect(() => {
     async function init() {
@@ -181,7 +183,7 @@ export default function AdminPage() {
           </p>
         )}
         <SidebarFooter name={profile?.full_name || "Admin"}>
-          <Button variant="ghost" size="icon" onClick={() => router.push("/settings")} aria-label="Settings" title="Settings"><Settings aria-hidden /></Button>
+          <Button variant="ghost" size="icon" onClick={() => setSettingsOpen(true)} aria-label="Settings" title="Settings"><Settings aria-hidden /></Button>
           <Button variant="ghost" size="icon" onClick={async () => { await signOut(); router.push("/login"); }} aria-label="Sign out" title="Sign out"><LogOut aria-hidden /></Button>
         </SidebarFooter>
       </Sidebar>
@@ -215,6 +217,12 @@ export default function AdminPage() {
           </div>
         </div>
       </main>
+      <SettingsModal
+        open={settingsOpen}
+        onClose={() => setSettingsOpen(false)}
+        initialName={profile?.full_name || ""}
+        onNameSaved={(full_name) => setProfile((current) => current && { ...current, full_name })}
+      />
     </div>
   );
 }
@@ -482,7 +490,7 @@ function PolicyRow({ policy, onSave }) {
       </div>
       <div className="mt-4 grid gap-3 sm:grid-cols-3">
         <Field label="Max amount" inputMode="decimal" placeholder="No limit" value={maxAmount} onChange={(e) => setMaxAmount(e.target.value)} />
-        <Field label="Currency" value={currency} onChange={(e) => setCurrency(e.target.value)} />
+        <Field label="Currency" placeholder="e.g. USD" value={currency} onChange={(e) => setCurrency(e.target.value)} />
         <Field label="Date window (days)" inputMode="numeric" placeholder="No limit" value={windowDays} onChange={(e) => setWindowDays(e.target.value)} />
       </div>
       <Field className="mt-3" label="Blocked vendors, comma separated" icon={Building2} placeholder="None" value={blocked} onChange={(e) => setBlocked(e.target.value)} />

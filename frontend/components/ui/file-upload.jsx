@@ -28,12 +28,10 @@ export function UploadZone({ onClick, disabled }) {
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className="group mx-auto my-auto flex w-full max-w-lg flex-col items-center rounded-3xl bg-surface px-6 py-12 text-center transition-colors hover:bg-raised disabled:cursor-not-allowed"
+      className="group mx-auto my-auto flex w-full max-w-lg flex-col items-center rounded-3xl px-6 py-12 text-center disabled:cursor-not-allowed"
     >
-      <span className="grid size-14 place-items-center rounded-2xl bg-accent/15 text-accent transition-transform duration-200 group-hover:-translate-y-1">
-        <UploadCloud className="size-7" aria-hidden />
-      </span>
-      <span className="mt-5 text-xl font-bold tracking-tight">Upload an invoice to get started</span>
+      <UploadCloud className="size-10 text-accent transition-transform duration-200 group-hover:-translate-y-1" aria-hidden />
+      <span className="mt-4 text-xl font-bold tracking-tight">Upload an invoice to get started</span>
       <span className="mt-1.5 text-sm text-muted">
         Drop a file here or <span className="font-semibold text-accent group-hover:underline">browse</span> · {FILE_HINT}
       </span>

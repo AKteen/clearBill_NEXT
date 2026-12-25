@@ -55,7 +55,7 @@ export default function StandbyPage() {
   return (
     <main className="flex h-screen overflow-y-auto bg-ink p-4 sm:p-6">
       <div className="m-auto w-full max-w-[460px] rounded-3xl bg-surface p-6 text-center sm:p-9">
-        <Logo className="mx-auto h-7" />
+        <Logo className="flex justify-center" />
         <span className={`mx-auto mt-8 grid size-14 place-items-center rounded-2xl ${rejected ? "bg-alert/15 text-alert-text" : "bg-accent/15 text-accent"}`}>
           <StatusIcon className="size-7" aria-hidden />
         </span>
@@ -67,7 +67,7 @@ export default function StandbyPage() {
         </p>
         {rejected && (
           <form onSubmit={submitAgain} className="mt-6 grid gap-3 text-left">
-            <Field label="Organization join code" icon={KeyRound} autoComplete="off" value={joinCode} onChange={(e) => setJoinCode(e.target.value)} />
+            <Field label="Organization join code" icon={KeyRound} placeholder="Enter join code" autoComplete="off" value={joinCode} onChange={(e) => setJoinCode(e.target.value)} />
             <Button type="submit" size="lg" loading={saving} disabled={!joinCode.trim()}>
               {saving ? "Sending..." : "Request again"}
             </Button>

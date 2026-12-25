@@ -6,6 +6,7 @@ import { Button } from "../../components/ui/button";
 import { DropOverlay } from "../../components/ui/file-upload";
 import { Logo } from "../../components/ui/logo";
 import { Notice } from "../../components/ui/notice";
+import { SettingsModal } from "../../components/settings-modal";
 import { Sidebar, SidebarFooter, SidebarItem, SidebarSection, SidebarToggle, useSidebar } from "../../components/ui/sidebar";
 import { StatCard } from "../../components/ui/stat-card";
 import { errorText, getAuditStats, getDocuments, getMe, uploadInvoice } from "../../lib/api";
@@ -32,6 +33,7 @@ export default function DashboardLayout({ children }) {
   const [loaded, setLoaded] = useState(false);
   const [loadError, setLoadError] = useState("");
   const [dragging, setDragging] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   // The upload in flight: { filename, progress, invoiceId?, error? }
   const [upload, setUpload] = useState(null);
   const fileInputRef = useRef(null);
@@ -178,7 +180,7 @@ export default function DashboardLayout({ children }) {
         <Sidebar open={sidebar.open} onClose={sidebar.close} label="Your chats">
           <div className="px-5 pb-1 pt-5"><Logo /></div>
           <div className="px-3 pt-4">
-            <SidebarItem href={NEW_CHAT} icon={SquarePen} active={!chatId} group="nav" onClick={leaveChat}>New chat</SidebarItem>
+            <SidebarItem href={NEW_CHAT} icon={SquarePen} iconClassName="text-white" active={!chatId} group="nav" onClick={leaveChat}>New chat</SidebarItem>
           </div>
           <SidebarSection label="Overview" contentClassName="grid grid-cols-2 gap-2">
             {kpis.map((kpi) => <StatCard key={kpi.label} {...kpi} />)}
@@ -188,15 +190,15 @@ export default function DashboardLayout({ children }) {
               <p className="px-3 py-1 text-[13px] text-muted">{loaded ? "No chats yet" : loadError ? "Could not load chats" : "Loading..."}</p>
             ) : docs.map((doc) => {
               const info = statusInfo(doc.status);
+              const isActive = String(doc.id) === chatId;
               return (
                 <SidebarItem
                   key={doc.id}
                   href={`${NEW_CHAT}/${doc.id}`}
                   icon={info.icon}
-                  iconClassName={info.spin ? "animate-spin" : info.tone === "alert" ? "text-alert-text" : info.tone === "accent" ? "text-accent" : undefined}
-                  active={String(doc.id) === chatId}
+                  iconClassName={info.spin ? "animate-spin text-muted" : isActive ? "text-white" : "text-muted"}
+                  active={isActive}
                   group="chats"
-                  detail={info.label}
                   title={doc.original_filename}
                   onClick={leaveChat}
                 >
@@ -206,7 +208,7 @@ export default function DashboardLayout({ children }) {
             })}
           </SidebarSection>
           <SidebarFooter name={user?.full_name || "Employee"}>
-            <Button variant="ghost" size="icon" onClick={() => router.push("/settings")} aria-label="Settings" title="Settings"><Settings aria-hidden /></Button>
+            <Button variant="ghost" size="icon" onClick={() => setSettingsOpen(true)} aria-label="Settings" title="Settings"><Settings aria-hidden /></Button>
             <Button variant="ghost" size="icon" onClick={async () => { await signOut(); router.push("/login"); }} aria-label="Sign out" title="Sign out"><LogOut aria-hidden /></Button>
           </SidebarFooter>
         </Sidebar>
@@ -232,6 +234,12 @@ export default function DashboardLayout({ children }) {
           <input ref={fileInputRef} type="file" accept=".pdf,.png,.jpg,.jpeg" className="hidden" aria-label="Invoice file"
             onChange={(e) => { handleFile(e.target.files[0]); e.target.value = ""; }} />
           {dragging && <DropOverlay />}
+          <SettingsModal
+            open={settingsOpen}
+            onClose={() => setSettingsOpen(false)}
+            initialName={user?.full_name || ""}
+            onNameSaved={(full_name) => setUser((current) => current && { ...current, full_name })}
+          />
           <div className="px-4 pb-5 sm:px-6">
             {chatId && upload?.error && <Notice className="mx-auto mb-3 max-w-3xl">{upload.filename}: {upload.error}</Notice>}
             <button
